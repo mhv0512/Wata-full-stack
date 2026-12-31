@@ -1,0 +1,15 @@
+# Bản vẽ và kết quả của khách: không đưa lên repo công khai
+*.dwg
+*.dxf
+*.jww
+*.pdf
+*.xls
+*.xlsx
+*.w3d.json
+mau_*/
+# Sinh ra khi chạy / build
+libredwg/
+bin/
+obj/
+__pycache__/
+*.pyc

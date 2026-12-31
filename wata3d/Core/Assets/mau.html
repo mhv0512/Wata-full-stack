@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>3D lắp thử %TEN%</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#1d1c19,#f0ede4);--mut:light-dark(#625e53,#a9a497);--line:light-dark(#d9d4c6,#3a372f);--pan:light-dark(#fbfaf6,#1b1a17);--stage:light-dark(#c9c4b3,#2b2923);--hov:light-dark(#f0ede2,#26241f);--on:light-dark(#dfe9ff,#22345c);--acc:light-dark(#c3261b,#ff7a6b);--sel:light-dark(#0a5cff,#7fa8ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--pan);color:var(--ink);font:15px/1.45 "Segoe UI","Noto Sans","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 370px;overflow:hidden}
+header{grid-column:1/-1;background:var(--pan);color:var(--ink);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline}
+h1{font-size:20px;margin:0;line-height:1.2}header span{color:var(--mut);font-size:14px}header b{color:var(--acc);font-weight:600;font-size:14px}
+#v{position:relative;overflow:hidden;background:var(--stage)}#v canvas{display:block;position:absolute;inset:0;touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-content:center;font-size:17px;text-align:center;padding:20px}
+.bar{position:absolute;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.bar>*{pointer-events:auto}#top{top:10px}.row{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%;pointer-events:none}.row>*{pointer-events:auto;flex:none}#bot{bottom:10px;align-items:end}
+button{font:inherit;font-size:14px;min-height:36px;padding:5px 11px;border:1px solid var(--line);border-radius:4px;background:var(--pan);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button[aria-pressed=true]{background:var(--ink);color:var(--pan);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--sel);outline-offset:1px}
+.sl{background:var(--pan);border:1px solid var(--line);border-radius:4px;padding:4px 10px;display:flex;align-items:center;gap:8px;font-size:14px;min-height:36px}
+.sl input{width:104px;accent-color:var(--ink)}
+.mk{position:absolute;width:30px;height:30px;margin:-15px;border:3px solid var(--acc);border-radius:50%;color:var(--acc);background:color-mix(in srgb,var(--pan) 85%,transparent);font:700 14px/22px system-ui;text-align:center;padding:0;min-height:0}
+aside{background:var(--pan);border-left:1px solid var(--line);overflow:auto;padding:0 16px 24px}
+h2{font-size:16px;margin:20px 0 6px}
+#info{position:sticky;top:0;background:var(--pan);z-index:2;border-bottom:1px solid var(--line);padding:14px 0;min-height:190px}
+#info h2{margin:0 0 8px;font-size:18px;line-height:1.25}
+dl{margin:0;display:grid;grid-template-columns:92px 1fr;gap:3px 10px}dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere}
+ol{list-style:none;margin:0;padding:0}li.q{border-top:1px solid var(--line)}
+li.q button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:30px 1fr;gap:8px;width:100%;padding:9px 0;cursor:pointer}li.q button:hover{background:var(--hov)}li.q button:focus-visible{outline:3px solid var(--sel)}
+li.q i{font-style:normal;width:26px;height:26px;border:2px solid var(--acc);color:var(--acc);border-radius:50%;text-align:center;font-weight:700;font-size:14px;line-height:22px}
+li.q strong{display:block}li.q p{margin:2px 0 0;color:var(--mut);font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 6px 6px 0;border-top:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--mut);font-weight:600}td:last-child,th:last-child{text-align:right;padding-right:0}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--hov)}tr.on{background:var(--on)!important}.sw{display:inline-block;width:10px;height:10px;margin-right:6px}td:first-child{white-space:nowrap}
+.note{color:var(--mut);font-size:14px}
+@media(max-width:860px){html,body{height:auto}body{display:block;overflow:auto}#v{height:78vh}aside{border:0}.sl input{width:78px}button{min-height:40px}.row,#bot{flex-wrap:nowrap;overflow-x:auto;pointer-events:auto}#bot>*,#bot button{flex:none}}
+</style></head><body>
+<header><h1 id="h"></h1><span id="sz"></span><b>Tool tự dựng · chưa kỹ sư duyệt · không dùng để cắt</b></header>
+<div id="v"><div id="load">Đang tải mô hình…</div>
+<div class="bar" id="top"></div><div id="marks"></div>
+<div class="bar" id="bot">
+<label class="sl" for="sx">Tách rời <input id="sx" type="range" min="0" max="100" value="0"></label>
+<label class="sl" for="cx">Cắt dọc <input id="cx" type="range" min="0" max="100" value="100"></label>
+<label class="sl" for="cz">Cắt ngang <input id="cz" type="range" min="0" max="100" value="100"></label>
+<label class="sl" for="cy">Cắt sâu <input id="cy" type="range" min="0" max="100" value="0"></label>
+<span id="tog" style="display:contents"></span></div></div>
+<aside><div id="info" aria-live="polite"></div>
+<h2>Chỗ cần kiểm 要確認</h2><ol id="qs"></ol>
+<h2>Danh sách chi tiết</h2><p class="note">Mã chi tiết con do tool tự đặt. Bấm một dòng để tô sáng.</p>
+<table><thead><tr><th>Mã</th><th>Tên</th><th>SL</th></tr></thead><tbody id="ls"></tbody></table>
+<h2>Cách dựng</h2><p class="note">Dựng thẳng từ kích thước bản khách, chưa qua 展開図. Góc ngoài nếp gấp để vuông, không vẽ mối hàn. Đai ốc hàn chỉ là hình mô phỏng. Cỡ phôi là tạm tính theo 伸び Watanabe cho nếp 90°.</p></aside>
+<!--LIBS--><!--DATA-->
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),M=window.MODEL;
+const PAL=['#4f83b5','#7a6fb0','#2f9a8c','#3f8f5f','#b98a3c','#d9b93b','#c4694f','#a3577e','#5d676e','#6f8f3a'],col={};M.groups.forEach((g,i)=>col[g[0]]=g[0]=='Thép'?'#5d676e':PAL[i%PAL.length]);
+const Q=M.q,L=M.lo,H=M.hi,D=M.size,big=Math.max(...D);let ren,scene,cam,ctl,objs=[],sel=null,grp='all',mk=true;const pl=[],P=(x,y,z)=>new THREE.Vector3(x,z,-y);
+function boot(){
+ ren=new THREE.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));$('v').prepend(ren.domElement);scene=new THREE.Scene();
+ cam=new THREE.PerspectiveCamera(32,1,10,big*30);ctl=new THREE.OrbitControls(cam,ren.domElement);
+ scene.add(new THREE.HemisphereLight('#ffffff','#8d969b',.85));const s=new THREE.DirectionalLight('#fff',.5);cam.add(s);s.position.set(-.4,.8,1);scene.add(cam);
+ pl.push(new THREE.Plane(new THREE.Vector3(-1,0,0),1e5),new THREE.Plane(new THREE.Vector3(0,-1,0),1e5),new THREE.Plane(new THREE.Vector3(0,0,-1),1e5));
+ const geo=M.meshes.map(([v,f,e])=>{const put=x=>{const a=new Float32Array(x.length*3);x.forEach((i,k)=>{a[k*3]=v[i*3];a[k*3+1]=v[i*3+2];a[k*3+2]=-v[i*3+1]});const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));return g};const g=put(f);g.computeVertexNormals();return[g,put(e)]});
+ M.parts.forEach((p,i)=>{const mat=new THREE.MeshLambertMaterial({color:p.kind=='wn'?'#22282c':p.kind=='perf'?'#efe3a6':p.kind=='steel'&&p.g!='Thép'?'#8b6b4a':col[p.g],side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:.04,polygonOffsetUnits:2});
+  const o=new THREE.Mesh(geo[p.mesh][0],mat);o.userData=p;p.i=i;o.base=P(...p.off);o.ex=P(...p.ex);o.add(new THREE.LineSegments(geo[p.mesh][1],new THREE.LineBasicMaterial({color:'#1b2226'})));scene.add(o);objs.push(o)});
+ $('h').textContent=M.ten;$('sz').textContent=D.join(' × ')+' mm (ngang × sâu × cao) · '+M.parts.filter(p=>p.kind!='wn').length+' chi tiết';
+ $('load').remove();ui();apply();size();view('iso');new ResizeObserver(size).observe($('v'));ctl.addEventListener('change',draw);window.__v={objs,cam,ctl,view,pick}}
+let req=0;function draw(){if(!req)req=requestAnimationFrame(()=>{req=0;const d=cam.position.distanceTo(ctl.target);cam.near=Math.max(d*.04,d-big*1.6);cam.far=d+big*2.5;cam.updateProjectionMatrix();ren.render(scene,cam);marks()})}
+function size(){const w=$('v').clientWidth,h=$('v').clientHeight;if(!w||!h)return;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();draw()}
+const vis=p=>grp=='all'||p.g==grp;
+const DIR={iso:[-.75,-1.25,.62],front:[0,-1,0],back:[0,1,0],left:[-1,0,0],right:[1,0,0],top:[0,-.001,1],bottom:[0,-.001,-1]};
+function view(n){objs.forEach(o=>o.visible=vis(o.userData));const b=new THREE.Box3();objs.forEach(o=>o.visible&&b.expandByObject(o));const c=b.getCenter(new THREE.Vector3()),r=b.getSize(new THREE.Vector3()).length()/2,f=r/Math.sin(cam.fov*Math.PI/360)/Math.min(1,cam.aspect||1)*1.12;ctl.target.copy(c);cam.position.copy(P(...DIR[n]).normalize().multiplyScalar(f).add(c));ctl.update();draw()}
+function tilt(d){const s=new THREE.Spherical().setFromVector3(cam.position.clone().sub(ctl.target));s.phi=Math.min(3.1,Math.max(.03,s.phi+d));cam.position.copy(new THREE.Vector3().setFromSpherical(s).add(ctl.target));ctl.update();draw()}
+function apply(){const e=$('sx').value/100*big*.27;objs.forEach(o=>{const p=o.userData;o.visible=vis(p);o.position.copy(o.base).addScaledVector(o.ex,e);const on=sel&&(sel.i===p.i||sel.id===p.id&&!('i' in sel));o.material.emissive.set(on?'#0a3cff':'#000');o.material.emissiveIntensity=on?.75:0});
+ const cl=[],v=(i,k)=>L[k]-3+$(i).value/100*(H[k]-L[k]+6);if($('cx').value<100){pl[0].constant=v('cx',0);cl.push(pl[0])}if($('cz').value<100){pl[1].constant=v('cz',2);cl.push(pl[1])}if($('cy').value>0){pl[2].constant=-v('cy',1);cl.push(pl[2])}ren.clippingPlanes=cl;draw()}
+function marks(){const w=$('v').clientWidth,h=$('v').clientHeight;document.querySelectorAll('.mk').forEach(m=>{const v=P(...Q[m.dataset.q].p).project(cam),on=mk&&grp=='all'&&+$('sx').value==0&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<1;m.style.display=on?'':'none';m.style.left=(v.x+1)*w/2+'px';m.style.top=(1-v.y)*h/2+'px'})}
+function info(p){const n=M.parts.filter(q=>q.id==p.id).length;$('info').innerHTML=`<h2>${esc(p.id)} ${esc(p.name)}</h2><dl>`+[['Vật liệu',p.mat],['Kích thước',p.size],['Cỡ phôi',p.blank+(/\d ×/.test(p.blank)?' (tạm tính)':'')],['Số lượng',n],['Số nếp',p.bends||'—'],['Bản vẽ',p.src]].map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')+'</dl>'}
+function pick(p){sel=p;if(p)info(p);else $('info').innerHTML='<h2>Bấm vào một chi tiết</h2><p class="note">Kéo để xoay, lăn chuột để phóng, giữ chuột phải để dời hình.</p>';document.querySelectorAll('#ls tr').forEach(r=>r.classList.toggle('on',!!sel&&r.dataset.id==sel.id));apply()}
+function ui(){
+ const b=(t,f,pr)=>{const e=document.createElement('button');e.textContent=t;e.onclick=()=>f(e);if(pr!=null)e.setAttribute('aria-pressed',pr);return e},row=(...c)=>{const s=document.createElement('div');s.className='row';s.append(...c);return s};
+ const gs={},go=k=>{grp=k;for(const x in gs)gs[x].setAttribute('aria-pressed',x==k);pick(null);view('iso')};[['all','Toàn bộ'],...M.groups].forEach(g=>gs[g[0]]=b(g[0]=='all'||g[0]=='Thép'?g[1]:g[0]+' '+g[1].replace(/[①-⑳](-\d+)?|\s/g,''),()=>go(g[0]),g[0]=='all'));
+ $('top').append(row(gs.all,...M.groups.map(g=>gs[g[0]])),row(...[['Trước','front'],['Sau','back'],['Trái','left'],['Phải','right'],['Trên','top'],['Dưới','bottom'],['Chéo','iso']].map(([t,n])=>b(t,()=>view(n))),b('Nghiêng trước',()=>tilt(-.2)),b('Nghiêng sau',()=>tilt(.2))));
+ $('tog').append(b('Chỗ 要確認',e=>{mk=!mk;e.setAttribute('aria-pressed',mk);draw()},true),b('Đặt lại',()=>{$('sx').value=0;$('cx').value=100;$('cz').value=100;$('cy').value=0;go('all')}));
+ ['sx','cx','cz','cy'].forEach(i=>$(i).oninput=apply);
+ $('qs').innerHTML=Q.map((q,i)=>`<li class="q"><button data-q="${i}"><i>${i+1}</i><span><strong>${esc(q.t)}</strong><p>${esc(q.s)}</p></span></button></li>`).join('')||'<li class="note">Không có.</li>';
+ $('marks').innerHTML=Q.map((q,i)=>q.p?`<button class="mk" data-q="${i}" title="${esc(q.t)}" aria-label="${esc(q.t)}">${i+1}</button>`:'').join('');
+ document.querySelectorAll('[data-q]').forEach(e=>e.onclick=()=>{const q=Q[e.dataset.q];$('sx').value=0;$('cx').value=100;$('cz').value=100;$('cy').value=0;if(!q.p){go(q.g||'all');return}go('all');$('cx').value=Math.ceil((q.p[0]-L[0]+3)/(H[0]-L[0]+6)*100);apply();const t=P(...q.p);ctl.target.copy(t);cam.position.copy(P(1,.12,.25).normalize().multiplyScalar(500).add(t));ctl.update();draw()});
+ const m=new Map();M.parts.forEach(p=>m.has(p.id)?m.get(p.id).n++:m.set(p.id,{p,n:1}));
+ $('ls').innerHTML=[...m.values()].map(({p,n})=>`<tr data-id="${esc(p.id)}" tabindex="0"><td><span class="sw" style="background:${p.kind=='wn'?'#22282c':col[p.g]}"></span>${esc(p.id)}</td><td>${esc(p.name)}<br><span class="note">${esc(p.size)}</span></td><td>${n}</td></tr>`).join('');
+ document.querySelectorAll('#ls tr').forEach(r=>{const f=()=>{const{i,...p}=m.get(r.dataset.id).p;pick(p)};r.onclick=f;r.onkeydown=e=>{if(e.key=='Enter')f()}});
+ let d;const c=ren.domElement;c.addEventListener('pointerdown',e=>d=[e.clientX,e.clientY]);c.addEventListener('pointerup',e=>{if(!d||Math.hypot(e.clientX-d[0],e.clientY-d[1])>5)return;const r=c.getBoundingClientRect(),k=new THREE.Raycaster();k.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam);const h=k.intersectObjects(objs.filter(o=>o.visible),false).find(h=>ren.clippingPlanes.every(p=>p.distanceToPoint(h.point)>=0));pick(h?h.object.userData:null)});
+ pick(null)}
+try{boot()}catch(e){const l=$('load');if(l)l.textContent='Lỗi: '+e.message;console.error(e)}
+}
+</script></body></html>

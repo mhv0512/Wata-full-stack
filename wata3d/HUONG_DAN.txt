@@ -1,0 +1,47 @@
+WATA3D - DỰNG 3D TỪ THƯ MỤC BẢN VẼ KHÁCH (bản 1.0, 2026-12-31)
+
+CÁCH DÙNG
+1. Chạy Wata3D.exe (Windows 64-bit, không cần cài thêm gì, không cần AutoCAD).
+   Lần đầu Windows có thể hiện cảnh báo SmartScreen vì file chưa có chữ ký số.
+2. Bấm "Chọn thư mục..." và chọn thư mục chứa bản lắp + các bản chi tiết (DWG hoặc DXF).
+   Tool chỉ đọc các file này, không sửa.
+3. Xem tab "Chỗ cần kiểm". Sửa số ở các tab Tấm, Chi tiết, Vị trí, Thép hình nếu cần.
+4. Bấm "2. Tạo 3D và DWG". Trang 3D tự mở bằng trình duyệt.
+
+FILE RA nằm trong thư mục con "3D_tool", không ghi đè bản cũ (thêm _v2, _v3):
+   ..._3D_<ngày>.html      trang 3D, mở không cần mạng, gửi cho người khác được
+   ..._3D_<ngày>.dwg/.dxf  CAD 3D tỉ lệ 1:1, mỗi mã một layer (dạng mặt 3DFACE, không phải khối đặc)
+   ..._3D_<ngày>.w3d.json  các số trong bảng, mở lại bằng "Mở lại số đã lưu..."
+   Trong AutoCAD: ZOOM > E, rồi VSCURRENT > Conceptual.
+
+TOOL HIỂU BẢN VẼ NHƯ THẾ NÀO
+1. Lọc nét: bỏ khung tên, nét tâm, nét kích thước (màu 4, nét liền).
+2. Tỉ lệ: so số ghi với độ dài đường kích thước, lấy tỉ lệ được nhiều kích thước đồng ý nhất.
+3. Hình chiếu: nét nằm sát nhau là một hình. Hình có mặt cắt thẳng hàng ở trên/dưới và trái/phải là hình chính.
+4. Mặt cắt: hai nét cách nhau đúng bằng t là tôn. Đọc ra chiều cao gập, mép trong, thanh L, thanh C, thép U.
+   Nét PHANTOM cách nhau đúng độ dày パンチング là tấm đột lỗ.
+5. Chiều dài thanh: lấy từ nét đứt ở hình chính. Lỗ: theo ghi chú như "2-M24WN" qua đường chỉ dẫn.
+6. Bảng 品名 / 個数 / 材質: lấy mã ①②③, số lượng, vật liệu, độ dày, 勝手違い (đối xứng).
+7. Ghép: bản có nhiều số khoanh tròn nhất là bản lắp. Quanh mỗi số, tool tìm khung đúng cỡ tấm,
+   rồi tìm chiều sâu ở các hình khác. Lỗ trùng với bản lắp dùng để kiểm chiều xoay.
+8. Khi số ghi khác nét vẽ, tool lấy số ghi và báo ra.
+
+BẢN VẼ TOOL ĐỌC ĐƯỢC
+- Mỗi file một bản vẽ, góc nhìn thứ ba (JIS), kích thước màu 4 hoặc kích thước thật của AutoCAD.
+- Tấm hộp gập 4 cạnh, thanh L/C, thép U có ghi "C75x40xt5.0", chi tiết gập có mặt cắt kín.
+
+TOOL CHƯA TỰ DỰNG
+- Khung thép L chỉ có trên bản lắp (nhập ở tab Thép hình).
+- Chi tiết phụ vẽ tỉ lệ khác, khoét ở thanh, tấm lót không có kích thước.
+- Tấm cong, ống, côn, nếp không vuông trên tấm hộp, nhiều bản vẽ gộp trong một file DWG, PDF, JWW.
+- Trang 3D là file trên máy bạn, không phải link claude.ai.
+
+QUY TẮC XƯỞNG nằm trong quytac.json (tự tạo cạnh file exe): màu kích thước, thò/thụt, sukima, lỗ đai ốc hàn.
+Mở bằng Notepad để sửa, rồi bấm lại "1. Đọc bản vẽ".
+Độ dày chưa có sukima trong bảng: tool tạm lấy 0.2 và báo ra.
+
+BIÊN DỊCH LẠI: cần .NET SDK 10. Trong thư mục wata3d chạy:  dotnet publish App -c Release
+Core: đọc và nhận dạng, dựng khối, xuất file. App: cửa sổ. Cli: bản dòng lệnh để thử.
+Thư viện dùng: ACadSharp (MIT), Clipper2 (BSL-1.0), three.js (MIT).
+
+Kết quả do tool tự dựng, chưa kỹ sư duyệt, không dùng để cắt khi chưa kiểm.
