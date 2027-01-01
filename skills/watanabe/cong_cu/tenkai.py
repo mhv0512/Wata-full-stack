@@ -6,7 +6,7 @@ import doc
 V_=doc.dat(sys.argv[1]);sys.path.insert(0,str(V_))
 import ezdxf
 from ezdxf.enums import TextEntityAlignment as TA
-from chitiet_lib import N,TT,SK,code,cap_gap,slit_dai
+from chitiet_lib import N,TT,SK,code,cap_gap,slit_dai,r4
 from chitiet import MA,TEN,F,M,NOTE
 import chitiet as CT
 SL=getattr(CT,'NOTE_VN',{});NAT=getattr(CT,'NOTE_AT',{});MR=getattr(CT,'R',11)
@@ -97,87 +97,112 @@ class V:
             defpoint=X(r),defpoint4=X(-r),text_midpoint=mid,actual_measurement=D,leader_length=0))
         s.g(x+e*c,y+e*n)
 def panel(v,p):
-    W,H,t=p['W'],p['H'],p['t'];J=p['joint'];n=N[t];F_,R_=p['f'],p['r'];th,c=TT[t];T=F_-n;E=T+R_-n if R_ else T
-    a={k:c if k in J else th for k in('BL','BR','TL','TR')}; tip=R_+SK[t]/math.sqrt(2) if R_ else 0   # khe sukima đo vuông góc đường 45 độ
-    if not R_:                            # mép gập đơn, không có 返り
-        pts=[(a['BL'],c),(a['BL'],-E),(W-a['BR'],-E),(W-a['BR'],c),(W+E,c),(W+E,H-c),(W-a['TR'],H-c),(W-a['TR'],H+E),(a['TL'],H+E),(a['TL'],H-c),(-E,H-c),(-E,c)]
+    W,H,t=p['W'],p['H'],p['t'];J=p['joint'];n=N[t];F_=p['f'];th,c=TT[t];T=F_-n;rr=r4(p['r']) if p['r'] else (0,)*4
+    RB,RR,RT,RL=rr;EB,ER,ET,EL=[T+q-n if q else T for q in rr]
+    a={k:c if k in J else th for k in('BL','BR','TL','TR')}; cs=SK[t]/math.sqrt(2)   # khe sukima đo vuông góc đường 45 độ
+    K=cs-T+n                                     # đường vát 45 độ: dọc mép = K + độ sâu khai triển
+    def lx(y,q,rn): return max(q,min(K-y,rn+SK[t]))                 # biên lá tại cao độ y (âm, tính từ mặt gấp ngoài). Lá bên cạnh ngắn hơn: đi thẳng, cách đầu lá kia đúng sukima
+    def goc(q,ro,E,rn):                          # các điểm ở một đầu mép: (dọc mép, sâu âm)
+        if not ro: return [(q,c if q==th else c),(q,-E)]
+        o=[(q,K-q)]
+        return o+([(ro+cs,-E)] if ro+cs<=rn+SK[t] else [(rn+SK[t],K-rn-SK[t]),(rn+SK[t],-E)])
+    if not p['r']:                            # mép gập đơn, không có 返り
+        E=T;pts=[(a['BL'],c),(a['BL'],-E),(W-a['BR'],-E),(W-a['BR'],c),(W+E,c),(W+E,H-c),(W-a['TR'],H-c),(W-a['TR'],H+E),(a['TL'],H+E),(a['TL'],H-c),(-E,H-c),(-E,c)];tip=0
     else:
-        def ya(q): return -E+tip-q          # điểm bắt đầu vát của mép ngang
-        pts=[(a['BL'],c),(a['BL'],ya(a['BL'])),(tip,-E),(W-tip,-E),(W-a['BR'],ya(a['BR'])),(W-a['BR'],c),
-         (W-ya(c),c),(W+E,tip),(W+E,H-tip),(W-ya(c),H-c),(W-a['TR'],H-c),
-         (W-a['TR'],H-ya(a['TR'])),(W-tip,H+E),(tip,H+E),(a['TL'],H-ya(a['TL'])),(a['TL'],H-c),
-         (ya(c),H-c),(-E,H-tip),(-E,tip),(ya(c),c)]
+        pts=[(a['BL'],c)]+goc(a['BL'],RB,EB,RL)+[(W-x,y) for x,y in goc(a['BR'],RB,EB,RR)][::-1]+[(W-a['BR'],c)]
+        pts+=[(W-y,x) for x,y in goc(c,RR,ER,RB)]+[(W-y,H-x) for x,y in goc(c,RR,ER,RT)][::-1]+[(W-a['TR'],H-c)]
+        pts+=[(W-x,H-y) for x,y in goc(a['TR'],RT,ET,RR)]+[(x,H-y) for x,y in goc(a['TL'],RT,ET,RL)][::-1]+[(a['TL'],H-c)]
+        pts+=[(y,H-x) for x,y in goc(c,RL,EL,RT)]+[(y,x) for x,y in goc(c,RL,EL,RB)][::-1]
     v.poly(pts)
+    # đầu mép ngoài cùng của từng lá, để đặt chân kích thước đúng trên nét
+    eB,eT=(lx(-EB,a['BL'],RL),lx(-ET,a['TL'],RL)) if p['r'] else (a['BL'],a['TL'])
+    eL,eR=(lx(-EL,c,RB),lx(-ER,c,RB)) if p['r'] else (c,c)
     # đường gấp
-    for s_,kl,kr in((0,'BL','BR'),(1,'TL','TR')):
+    for s_,kl,kr,rn in((0,'BL','BR',RB),(1,'TL','TR',RT)):
         Y=lambda y:H-y if s_ else y
         v.dot((a[kl],Y(0)),(W-a[kr],Y(0)));v.dot((0,Y(n)),(W,Y(n)));v.phas((a[kl],Y(n/2)),(W-a[kr],Y(n/2)))
         X=lambda y:W-y if s_ else y
         v.dot((X(0),c),(X(0),H-c));v.dot((X(n),0),(X(n),H));v.phas((X(n/2),0),(X(n/2),H))
-        if not R_: continue
-        x=lambda y,q:max(q,tip-E-y)     # biên vát tại cao độ y
-        for y,f in((-T,v.dot),(-T+n,v.dot),(-T+n/2,v.phas)): f((x(y,a[kl]),Y(y)),(W-x(y,a[kr]),Y(y)))
-        for y,f in((-T,v.dot),(-T+n,v.dot),(-T+n/2,v.phas)): f((X(y),x(y,c)),(X(y),H-x(y,c)))
-    S=p.get('slit') or slit_dai(R_)
-    if S:                              # スリット trên hai nếp của mép đứng (gập sau), từ mép biên vào trong
-        for X_ in([n/2,-T+n/2,W-n/2,W+T-n/2] if R_ else [n/2,W-n/2]):
-            v.ln((X_,c),(X_,c+S),2);v.ln((X_,H-c),(X_,H-c-S),2)
-        for X_ in(-E/2,W+E/2):
-            for Y_ in(c+S+15,H-c-S-45): v.tx('スリット',X_,Y_,30,2)
-    top=H+E+60;lft=-E-60;bot=-E-60;rgt=W+E
-    hs=p['holes']
+        if not p['r']: continue
+        for y,f in((-T,v.dot),(-T+n,v.dot),(-T+n/2,v.phas)):
+            f((lx(y,a[kl],RL),Y(y)),(W-lx(y,a[kr],RR),Y(y)));f((X(y),lx(y,c,RB)),(X(y),H-lx(y,c,RT)))
+    for s_,rn in((0,RB),(1,RT)):       # スリット trên hai nếp của mép đứng (gập sau), từ mép biên vào trong, dài theo 返り của mép ngang ở góc đó
+        S=p.get('slit') or slit_dai(rn)
+        if not S: continue
+        Y=lambda y:H-y if s_ else y
+        for X_ in([n/2,-T+n/2,W-n/2,W+T-n/2] if p['r'] else [n/2,W-n/2]): v.ln((X_,Y(c)),(X_,Y(c+S)),2)
+        for X_,k in((-EL/2,'L'),(W+ER/2,'R')):       # chữ tránh lỗ trên mép gần góc
+            d_=c+S+15+(75 if any((q[3] if len(q)>3 else 'B')==k and abs((H-q[0] if s_ else q[0])-(c+S+30))<75 or (q[3] if len(q)>3 else 'B')==('T' if s_ else 'B') and (q[0] if k=='L' else W-q[0])<60 for q in p['fh']) else 0)
+            v.tx('スリット',X_,H-d_-30 if s_ else d_,30,2)
+    top=H+ET+60;lft=-EL-60;bot=-EB-60;rgt=W+ER
+    hs=p['holes'];fh={k:sorted(q[:3] for q in p['fh'] if (q[3] if len(q)>3 else 'B')==k) for k in 'BRTL'}
     xs=sorted({h[0] for h in hs});ys=sorted({h[1] for h in hs})
     for x,y,D in hs: v.circ(x,y,D)
-    for x,g,D in p['fh']: v.circ(x,n-g,D)
+    PT=dict(B=lambda q,g:(q,n-g),T=lambda q,g:(q,H-n+g),L=lambda q,g:(n-g,q),R=lambda q,g:(W-n+g,q))
+    for k,l in fh.items():
+        for q,g,D in l: v.circ(*PT[k](q,g),D)
+    def chuoi(q,pos,ang):
+        for i,(u,w) in enumerate(zip(q,q[1:])): v.dim(u,w,pos,ang,side=-1 if i==0 else 1)
     # kích thước: trên = lỗ + mép, dưới = mặt + tổng, trái = mặt + tổng
-    y1=bot-55;hx=[(x,[h for h in hs if h[0]==x]) for x in xs]
+    y1=bot-55
     if hs:
-        row=[(0.,H-c)]+[(x,max(h[1] for h in l)) for x,l in hx]+[(W,H-c)]
         dense=len(xs)>3
         yy=y1 if (dense or max(ys)<H/2) else top
         pick=(lambda x:min(h[1] for h in hs if h[0]==x)) if yy==y1 else (lambda x:max(h[1] for h in hs if h[0]==x))
-        q=[(0.,c if yy==y1 else H-c)]+[(x,pick(x)) for x in xs]+[(W,c if yy==y1 else H-c)]
-        for i,(u,w) in enumerate(zip(q,q[1:])): v.dim(u,w,yy,0,side=-1 if i==0 else 1)
+        chuoi([(0.,c if yy==y1 else H-c)]+[(x,pick(x)) for x in xs]+[(W,c if yy==y1 else H-c)],yy,0)
         if yy==y1: y1-=75
-    for x,g,D in p['fh']:
-        for u,w,s_ in(((0,c),(x,n-g),-1),((x,n-g),(W,c),1)): v.dim(u,w,y1,0,side=s_)
-        y1-=75
-    if R_:
-        v.dim((-E,tip),(-T+n,c),y1,0,side=-1);v.dim((W+T-n,c),(W+E,tip),y1,0,side=1)
+        else: top+=75
+    if fh['B']: chuoi([(0,c)]+[PT['B'](q,g) for q,g,D in fh['B']]+[(W,c)],y1,0);y1-=75
+    if fh['T']: chuoi([(0,H-c)]+[PT['T'](q,g) for q,g,D in fh['T']]+[(W,H-c)],top,0)
+    if p['r']:
+        v.dim((-EL,eL),(-T+n,lx(-T+n,c,RB)),y1,0,side=-1);v.dim((W+T-n,lx(-T+n,c,RB)),(W+ER,eR),y1,0,side=1)
         y1-=65
-    v.dim((-T,c),(n,0),y1,0);v.dim((W-n,0),(W+T,c),y1,0)
-    y1-=60;v.dim((0,c),(W,c),y1,0);y1-=75;v.dim((-E,tip),(W+E,tip),y1,0)
+    v.dim((-T,lx(-T,c,RB) if p['r'] else c),(n,0),y1,0);v.dim((W-n,0),(W+T,lx(-T,c,RB) if p['r'] else c),y1,0)
+    y1-=60;v.dim((0,c),(W,c),y1,0);y1-=75;v.dim((-EL,eL),(W+ER,eR),y1,0)
     x1=lft
-    if R_: v.dim((tip,-E),(a['BL'],-T+n),x1-55,90,side=-1);v.dim((a['TL'],H+T-n),(tip,H+E),x1-55,90,side=1)
+    if fh['L']: chuoi([(a['BL'],0)]+[PT['L'](q,g) for q,g,D in fh['L']]+[(a['TL'],H)],x1-20,90);x1-=95
+    if p['r']: v.dim((eB,-EB),(a['BL'],-T+n),x1-55,90,side=-1);v.dim((a['TL'],H+T-n),(eT,H+ET),x1-55,90,side=1)
     v.dim((a['BL'],-T),(0,n),x1-110,90);v.dim((0,H-n),(a['TL'],H+T),x1-110,90)
-    v.dim((a['BL'],0),(a['TL'],H),x1-185,90);v.dim((tip,-E),(tip,H+E),x1-260,90)
+    v.dim((a['BL'],0),(a['TL'],H),x1-185,90);v.dim((eB,-EB),(eT,H+ET),x1-260,90)
+    x2=rgt+70
+    if fh['R']: chuoi([(W-a['BR'],0)]+[PT['R'](q,g) for q,g,D in fh['R']]+[(W-a['TR'],H)],x2,90);x2+=95
     if hs:                                # cao độ lỗ: cột bên phải tấm
-        x2=rgt+70
         xe=xs[-1] if len(ys)==1 else max(xs,key=lambda x:sum(h[0]==x for h in hs))
-        q=[(W-1.,0.)]+[(xe,y) for y in ys]+[(W-1.,H)]
-        for i,(u,w) in enumerate(zip(q,q[1:])): v.dim(u,w,x2,90,side=-1 if i==0 else 1)
-    for x,g,D in p['fh']:
-        x2=x+90;v.dim((x,n-g),(x+.1,n),x2,90,side=1);v.dim((x,-T),(x,n-g),x2,90,side=-1)
+        chuoi([(W-1.,0.)]+[(xe,y) for y in ys]+[(W-1.,H)],x2,90)
+    for k,l in fh.items():                # cách mặt ngoài: ghi ở lỗ giữa của từng nhóm
+        if not l: continue
+        for g in sorted({q[1] for q in l}):
+            lg=[q for q in l if q[1]==g];q=lg[len(lg)//2][0];P_=PT[k](q,g);O=PT[k](q,0);I=PT[k](q,F_)
+            if k in 'BT': v.dim(P_,(O[0]+.1,O[1]),q+90,90,side=1 if k=='B' else -1)
+            else: v.dim(P_,(O[0],O[1]+.1),q+90,0,side=1 if k=='L' else -1)
     for x,y,D in hs: v.dia(x,y,D,215 if x>W-150 else 35)
-    for x,g,D in p['fh']: v.dia(x,n-g,D,145)
+    for k,l in fh.items():
+        for q,g,D in l: v.dia(*PT[k](q,g),D,dict(B=145 if q>150 else 35,T=215 if q>150 else 325,L=35,R=145)[k])
     
 def strip(v,p):
     """thanh chạy ngang dài L, gập theo segs (đáy = đoạn đầu). notch: ('L'|'R', rộng, None) cắt hết đoạn đầu ở một đầu; (tâm, rộng, sâu) khoét ở mép đoạn đầu"""
     Lx=p['L'];pr,B=cap_gap(p);nt=p.get('notch');h0=pr[0][0] if pr else B;s0,s1=0,Lx
     if not nt: v.poly([(0,0),(Lx,0),(Lx,B),(0,B)])
+    elif nt[0]=='LR': s0,s1=nt[1],Lx-nt[1];v.poly([(s0,0),(s1,0),(s1,h0),(Lx,h0),(Lx,B),(0,B),(0,h0),(s0,h0)])
+    elif nt[0]=='M': v.poly([(0,0),(nt[1],0),(nt[1],h0),(nt[2],h0),(nt[2],0),(Lx,0),(Lx,B),(0,B)])
     elif nt[0]=='L': s0=nt[1];v.poly([(nt[1],0),(Lx,0),(Lx,B),(0,B),(0,h0),(nt[1],h0)])
     elif nt[0]=='R': s1=Lx-nt[1];v.poly([(0,0),(Lx-nt[1],0),(Lx-nt[1],h0),(Lx,h0),(Lx,B),(0,B)])
     else:
         x0,x1=nt[0]-nt[1]/2,nt[0]+nt[1]/2;assert nt[2]<h0,'khoét chạm vùng gấp';v.poly([(0,0),(x0,0),(x0,nt[2]),(x1,nt[2]),(x1,0),(Lx,0),(Lx,B),(0,B)])
     for i,(a,b) in enumerate(pr):
         u,w=(s0,s1) if i==0 else(0,Lx)
-        v.dot((u,a),(w,a));v.dot((u,b),(w,b));v.phas((u,(a+b)/2),(w,(a+b)/2))
-        if i==0 and (s0 or s1<Lx): X_=s0 or s1;v.ln((X_,a),(X_,b),2)   # nét vàng: đoạn đầu bị cắt, xẻ ngang vùng gấp DOT tới DOT
+        for u,w in ([(0,nt[1]),(nt[2],Lx)] if i==0 and nt and nt[0]=='M' else [(u,w)]): v.dot((u,a),(w,a));v.dot((u,b),(w,b));v.phas((u,(a+b)/2),(w,(a+b)/2))
+        if i==0 and nt and nt[0]=='M':
+            for X_ in nt[1:]: v.ln((X_,a),(X_,a+p.get('xe',b-a)),2)   # xe: nét vàng dài bằng độ dày
+        if i==0 and (s0 or s1<Lx):
+            for X_ in [q for q in(s0,s1) if 0<q<Lx]: v.ln((X_,a),(X_,b),2)   # nét vàng: đoạn đầu bị cắt, xẻ ngang vùng gấp DOT tới DOT
     v.dim((0,B),(Lx,B),B+70,0);v.dim((Lx,0),(Lx,B),Lx+80,90)
     sg=[(0 if i==0 else pr[i-1][0],pr[i][1] if i<len(pr) else B) for i in range(len(pr)+1)] if pr else []
     m_=len(sg)
     for i,(a,b) in enumerate(sg): v.dim((0,a),(0,b),(-125 if i==0 else -60) if m_==2 else -60-65*(i%2 if m_<4 else i),90,side=1 if i>=m_/2 else -1)
-    if nt and nt[0]=='L': v.dim((0,h0),(nt[1],0),-60,0,side=1)
+    if nt and nt[0]=='LR': v.dim((0,h0),(s0,0),-60,0,side=1);v.dim((s1,0),(Lx,h0),-60,0,side=-1)
+    elif nt and nt[0]=='M': v.dim((0,0),(nt[1],0),-60,0,side=-1);v.dim((nt[1],0),(nt[2],0),-60,0);v.dim((nt[2],0),(Lx,0),-60,0)
+    elif nt and nt[0]=='L': v.dim((0,h0),(nt[1],0),-60,0,side=1)
     elif nt and nt[0]=='R': v.dim((Lx-nt[1],0),(Lx,h0),-60,0,side=-1)
     elif nt:
         v.dim((0,0),(x0,0),-65,0);v.dim((x0,0),(x1,0),-65,0);v.dim((x1,0),(Lx,0),-65,0);v.dim((x1,0),(x1,nt[2]),x1+60,90,side=-1)
@@ -193,11 +218,30 @@ def lo(v,hs,W,B,y0):
     for i,(a,b) in enumerate(zip(q,q[1:])): v.dim(a,b,W+155,90,side=-1 if i==0 else 1)
 def tudo(v,p):
     """hình tự do trong tọa độ khai triển: bien (đa giác), nep [(p1,p2[,伸び])] = đường TÂM nếp, slit, holes, kt [(p1,p2,vị trí,góc[,phía])]"""
-    v.poly([tuple(q) for q in p['bien']])
-    for b in p.get('nep',()):
-        (x0,y0),(x1,y1)=b[:2];n=b[2] if len(b)>2 else N[p['t']];l=math.dist(b[0],b[1]);ux,uy=-(y1-y0)/l*n/2,(x1-x0)/l*n/2
+    b_=[tuple(q) for q in p['bien']];tam=p.get('cung',())
+    thuoc=lambda a,b:next((i for i,(x,y,R) in enumerate(tam) if abs(math.dist(a,(x,y))-R)<.02 and abs(math.dist(b,(x,y))-R)<.02 and math.dist(a,b)<R*.6),None)
+    for a,b in zip(b_,b_[1:]+b_[:1]):
+        if thuoc(a,b) is None: v.ln(a,b)
+    for i,(x,y,R) in enumerate(tam):             # cạnh nằm trên vòng tròn khai trong cung: vẽ thành ARC thật
+        e=[q for a,b in zip(b_,b_[1:]+b_[:1]) if thuoc(a,b)==i for q in(a,b)];ends=[q for q in dict.fromkeys(e) if e.count(q)==1];assert len(ends)==2,(i,len(ends))
+        g=[math.degrees(math.atan2(q[1]-y,q[0]-x))%360 for q in ends];g=g if (g[1]-g[0])%360<180 else g[::-1];m.add_arc(v.p(x,y),R,g[0],g[1],dxfattribs=dict(layer='0',color=3))
+    for x,y,w,h,R in p.get('khoet',()):          # lỗ chữ nhật góc R
+        for a,b in(((x+R,y),(x+w-R,y)),((x+w,y+R),(x+w,y+h-R)),((x+w-R,y+h),(x+R,y+h)),((x,y+h-R),(x,y+R))): v.ln(a,b)
+        for cx,cy,a0 in((x+R,y+R,180),(x+w-R,y+R,270),(x+w-R,y+h-R,0),(x+R,y+h-R,90)): m.add_arc(v.p(cx,cy),R,a0,a0+90,dxfattribs=dict(layer='0',color=3))
+    if p.get('tu_cat'):                          # nếp khai là đường thẳng dài: tự cắt theo biên
+        from shapely.geometry import Polygon,LineString
+        g=Polygon(p['bien'])
+        for a,b,n in p['nep']:
+            l=math.dist(a,b);ux,uy=-(b[1]-a[1])/l*n/2,(b[0]-a[0])/l*n/2
+            for k,f in((0,v.phas),(1,v.dot),(-1,v.dot)):
+                q=g.buffer(.02).intersection(LineString([(a[0]+k*ux,a[1]+k*uy),(b[0]+k*ux,b[1]+k*uy)]))
+                for z in getattr(q,'geoms',[q]):
+                    if z.geom_type=='LineString' and z.length>1: z=list(z.coords);f(z[0],z[-1])
+    for b in () if p.get('tu_cat') else p.get('nep',()):
+        (x0,y0),(x1,y1)=b[:2];n=b[2] if len(b)>2 and b[2] else N[p['t']];l=math.dist(b[0],b[1]);ux,uy=-(y1-y0)/l*n/2,(x1-x0)/l*n/2
+        k0,k1=b[3] if len(b)>3 else (0,0);dx,dy=(x1-x0)/l*n/2,(y1-y0)/l*n/2      # đầu nếp vát: dịch dọc nếp k0, k1 mm cho mỗi mm lệch ngang
         v.phas((x0,y0),(x1,y1))
-        for s_ in(1,-1): v.dot((x0+s_*ux,y0+s_*uy),(x1+s_*ux,y1+s_*uy))
+        for s_ in(1,-1): v.dot((x0+s_*(ux+k0*dx),y0+s_*(uy+k0*dy)),(x1+s_*(ux+k1*dx),y1+s_*(uy+k1*dy)))
     for q in p.get('slit_net',()):
         v.ln(tuple(q[0]),tuple(q[1]),2)
         if len(q)>2: v.tx('スリット',*q[2],30,2)
@@ -220,25 +264,36 @@ def fold(v,p):
     """曲げ図, gốc = tâm"""
     k=p['k'];g='%g'
     if k=='panel':
-        W,H=p['W'],p['H'];f_,r_=g%p['f'],g%p['r'];w,h=(1130,693) if W>=H else (693,1130)
+        W,H=p['W'],p['H'];f_=g%p['f'];q4=r4(p['r'] or 0);w,h=(1130,693) if W>=H else (693,1130)
         if H<200:h=330
         if W<200:w=330
         v.ln((-w/2,0),(w/2,0));v.ln((0,-h/2),(0,h/2))
         for s in(-1,1):
             x=s*w/2;v.ln((x,0),(x,-FL));v.tx(f_,x+s*48,-85)
             y=s*h/2;v.ln((0,y),(FL,y));v.tx(f_,FL/2,y+(12 if s>0 else -65))
-            if p['r']: v.ln((x,-FL),(x-s*LP,-FL));v.tx(r_,x-s*36,-FL-62);v.ln((FL,y),(FL,y-s*LP));v.tx(r_,FL+45,y-s*LP/2-25)
+            if p['r']: v.ln((x,-FL),(x-s*LP,-FL));v.tx(g%q4[3 if s<0 else 1],x-s*36,-FL-62);v.ln((FL,y),(FL,y-s*LP));v.tx(g%q4[0 if s<0 else 2],FL+45,y-s*LP/2-25)
         tw=len(g%W)*21
         v.tx(g%W,-w/2+20+tw/2 if w<1000 else -374,15);tri(v,-w/2+tw+60 if w<1000 else -374+tw/2+45,14,'d')
         ty=h*.27 if h>400 else 105
         v.tx(g%H,-15-len(g%H)*11,ty+30);tri(v,-6,ty,'r');return
+    if p.get('canh'):                            # tấm cạnh đặc biệt: mỗi cạnh [mép, lá (âm = gập ra ngoài), đoạn sau lá]
+        W,H=p['mat_ngoai'];w,h=(1130,693) if W>=H else (693,1130)
+        v.ln((-w/2,0),(w/2,0));v.ln((0,-h/2),(0,h/2))
+        for k,(o,u,i_) in dict(L=((-w/2,0),(0,-1),(1,0)),R=((w/2,0),(0,-1),(-1,0)),B=((0,-h/2),(1,0),(0,1)),T=((0,h/2),(1,0),(0,-1))).items():
+            c=p['canh'][k];A=lambda a,b:(o[0]+u[0]*a+i_[0]*b,o[1]+u[1]*a+i_[1]*b);v.ln(A(0,0),A(FL,0));q=A(FL/2,-45 if k in 'LR' else -30);v.tx(g%c[0],q[0],q[1]-25)
+            if len(c)>1:
+                e=LP if c[1]>0 else -LP*1.3;v.ln(A(FL,0),A(FL,e));q=A(FL+40,e/2);v.tx(g%abs(c[1]),q[0]+(25 if k in 'BT' else 0),q[1]-25)
+                if len(c)>2: v.ln(A(FL,e),A(FL-50,e));q=A(FL-30,e-40);v.tx(g%c[2],q[0],q[1]-25)
+                if k in p.get('ghi_en',{}): q=A(FL,e);m.add_circle(v.p(*q),20,dxfattribs=dict(layer='0',color=1));z=1 if q[0]>0 else -1;f=(q[0]+z*90,q[1]-110);v.ln((q[0]+z*13,q[1]-15),f,4);v.ln(f,(f[0]+z*260,f[1]),4);v.tx(p['ghi_en'][k],f[0]+z*130,f[1]+8,50,1)   # 伸び riêng của nếp này
+        tw=len(g%W)*21;v.tx(g%W,-w/2+20+tw/2 if w<1000 else -374,15);tri(v,-w/2+tw+60 if w<1000 else -374+tw/2+45,14,'d');ty=h*.27;v.tx(g%H,-15-len(g%H)*11,ty+30);tri(v,-6,ty,'r');return
     # mặt cắt bất kỳ: segs + góc + chiều gập, vẽ mặt ngoài ở ngoài
     sg=p.get('segs')
     if not sg or len(sg)<2: return
     n=len(sg)-1;an=p.get('ang') or [90]*n;up=p.get('up') or [1]*n
     mx=max(sg);l=[252 if q>.99*mx else max(120*q/mx,70) for q in sg];P=[(0.,0.)];hd=[0.]
     for i in range(n): hd.append(hd[-1]+up[i]*math.radians(180-an[i]))
-    j=max(range(n+1),key=lambda i:(sg[i],-abs(i-n/2)));r0=(-math.pi/2 if up[0]>0 else math.pi/2)-hd[j];hd=[a+r0 for a in hd]
+    j=max(range(n+1),key=lambda i:(sg[i],-abs(i-n/2)));j=1 if n==2 and sg[0]==sg[2] else j;      # C hai cánh bằng nhau: bụng dựng đứng, ▽ ở bụng như bài mẫu
+    r0=(-math.pi/2 if up[0]>0 else math.pi/2)-hd[j];hd=[a+r0 for a in hd]
     for a,q in zip(hd,l): P.append((P[-1][0]+q*math.cos(a),P[-1][1]+q*math.sin(a)))
     cx,cy=(min(q[0] for q in P)+max(q[0] for q in P))/2,(min(q[1] for q in P)+max(q[1] for q in P))/2;P=[(x-cx,y-cy) for x,y in P];v.poly(P,False)
     for i,(a,b) in enumerate(zip(P,P[1:])):
@@ -297,8 +352,9 @@ def place(p,ti,fx,y):
     # đo khung bao bằng một bản vẽ nháp
     b=do(p)
     h=b[3]-b[1];hf=1050 if p['k']=='panel' and p['W']>=p['H'] else 1500 if p['k']=='panel' else 420
+    if p.get('canh'): hf=1500
     if p['k']=='panel' and p['H']<200:hf=620
-    bend=p['k']=='panel' or len(p.get('segs') or ())>1
+    bend=p['k']=='panel' or len(p.get('segs') or ())>1 or bool(p.get('canh'))
     if not bend:hf=0
     H=max(h,hf,330);cy=y-H/2
     ox=fx+max(130-b[0],1560-(b[0]+b[2])/2);oy=cy-(b[1]+b[3])/2
@@ -307,7 +363,7 @@ def place(p,ti,fx,y):
     w=V(fx+LX,cy);n=N.get(p['t']);t='%g'%p['t']
     if bend: assert n,(p,'chưa có 伸び cho độ dày này')
     A=dict(h=60,c=7,layer=LT8,al=TA.BOTTOM_LEFT)
-    rows=[code(ti,p),p.get('nhan') or f"{p['mat']} t={t}"+(f' 伸び{n:g}' if bend else ''),f"{p['qty']}/台"]
+    rows=[code(ti,p),p.get('nhan') or f"{p['mat']} t={t}"+(f' 伸び{n:g}' if bend else '')]
     if p['t']==4.5 and bend: rows.append('V25')
     for j,s in enumerate(rows): w.tx(s,0,60-112*j,**A)
     if bend: fold(V(fx+FX+(120 if p['k']=='panel' else 0),cy),p)

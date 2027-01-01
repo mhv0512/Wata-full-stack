@@ -1,6 +1,6 @@
 ---
 name: "watanabe"
-description: "Từ thư mục bản vẽ DWG của khách (hàng tôn Watanabe) tạo đủ bộ: web 3D lắp thử, DWG 3D, fugo 符号図 PDF, DWG tenkai 展開図. Dùng khi người dùng gõ watanabe hoặc đưa thư mục DWG và nhờ dựng 3D, fugo, tenkai."
+description: "Từ thư mục bản vẽ DWG của khách (hàng tôn Watanabe) tạo đủ bộ: web 3D lắp thử, fugo 符号図 PDF, DWG tenkai 展開図. Dùng khi người dùng gõ watanabe hoặc đưa thư mục DWG và nhờ dựng 3D, fugo, tenkai."
 ---
 
 # watanabe: thư mục DWG của khách ra 3D, fugo, tenkai
@@ -8,11 +8,12 @@ description: "Từ thư mục bản vẽ DWG của khách (hàng tôn Watanabe) 
 Trả lời bằng tiếng Việt. Đầu vào là một thư mục chứa DWG (hoặc DXF) của khách. Đầu ra, theo đúng thứ tự:
 
 1. Web 3D lắp thử: link claude.ai và file `<図番>_lap_thu_3D.html`
-2. `<図番>_3D_<ngày>.dwg` và `.dxf`
-3. `<tên>_符号図_<ngày>.pdf` (fugo)
-4. `<tên>_展開図_<ngày>.dwg` và `.dxf` (tenkai)
+2. `<tên>_符号図_<ngày>.pdf` (fugo)
+3. `<tên>_展開図_<ngày>.dwg` và `.dxf` (tenkai)
 
-File 3 và 4 chỉ có MỘT bản, chữ đỏ ghi chú bằng tiếng Việt, tên file không thêm `_VN`. Không làm bản chữ đỏ tiếng Nhật, trừ khi người dùng yêu cầu (đặt `VN=0` trước lệnh xuất). Mã, vật liệu, 伸び, スリット và chữ trên bản khách giữ nguyên.
+KHÔNG tạo DWG 3D. Người dùng đã bỏ phần này.
+
+File 2 và 3 chỉ có MỘT bản, chữ đỏ ghi chú bằng tiếng Việt, tên file không thêm `_VN`. Không làm bản chữ đỏ tiếng Nhật, trừ khi người dùng yêu cầu (đặt `VN=0` trước lệnh xuất). Mã, vật liệu, 伸び, スリット và chữ trên bản khách giữ nguyên.
 
 Script lo phần vẽ, xuất và kiểm. Phần đọc hiểu bản vẽ là việc của Claude: xem từng tờ, hiểu chi tiết nào ở đâu, rồi viết số đo vào 3 file dữ liệu. Không có nút tự động cho phần này, nên đừng bỏ qua bước 2 bên dưới.
 
@@ -35,7 +36,7 @@ Bộ công cụ, đặt ở `~/watanabe`:
 
 Không lấy được cả hai chỗ thì dừng và nói rõ, không tự viết lại bộ công cụ từ đầu.
 
-Rồi chạy `bash ~/watanabe/chuan_bi.sh`, dòng cuối phải là `SẴN SÀNG`. Trong project nó dùng LibreDWG đã build sẵn; nơi khác nó tự build khoảng 4 phút, nên chạy với timeout 10 phút.
+Rồi chạy `bash ~/watanabe/chuan_bi.sh`, dòng cuối phải là `SẴN SÀNG`. Script in ra `HUONG_DAN.md`, là các quy tắc mới nhất người dùng đã chốt: đọc hết, và chỗ nào khác skill này thì làm theo file đó. Trong project nó dùng LibreDWG đã build sẵn; nơi khác nó tự build khoảng 4 phút, nên chạy với timeout 10 phút.
 
 ## Bước 1. Đọc bản khách
 
@@ -97,6 +98,7 @@ Các số đã nằm trong chitiet_lib.py và khoi.py. Dùng hàm, không tính 
 - スリット vàng ở góc, trên hai nếp của mép gập sau: 返り 20 không xẻ (người dùng đã chốt); 30 đến 35 xẻ 12; 50 xẻ 27; 60 xẻ 38. Đo từ hàng t2.3; độ dày khác thì ghi 要確認. Chỗ nếp dừng mà tôn còn tiếp: vạch vàng ngang vùng gấp.
 - 補強 giữa hai mép: trừ 1 mm tổng (`cut`). Tấm lọt giữa hai tấm khác: trừ 0.5 mỗi bên.
 - Lỗ đai ốc hàn: M4/M5 7; M6 9; M8 11; M10 13; M12 15; M16 19; M20 24; M24 28. Đai ốc nằm trên miếng đệm: lỗ trên tấm = M+1, lỗ miếng đệm theo bảng.
+- Tấm cửa (扉): dùng `cua.py`, theo mục Tấm cửa trong `HUONG_DAN.md` (thò thụt góc, mép khóa, mép bậc, hộp tay nắm 2L/2R/3).
 - Tấm パンチング: khổ làm tròn bội số 5 (`punch`).
 - Tôn lốc cong, 端曲げ, chi tiết gập hai chiều phức tạp: bộ công cụ chưa có hàm riêng. Khai bằng `tudo`, tính theo tài liệu của người dùng, và ghi 要確認.
 
@@ -106,13 +108,13 @@ Các số đã nằm trong chitiet_lib.py và khoi.py. Dùng hàm, không tính 
 bash ~/watanabe/xuat_het.sh <việc> <thư mục ra> [YYYYMMDD]
 ```
 
-Một lệnh chạy cả 4 phần, tự thêm `_v2`, `_v3` để không đè bản cũ, và chỉ chép file ra khi mọi bước qua. `HỎNG` thì sửa dữ liệu rồi chạy lại, không giao, không sửa kiem.py cho qua.
+Một lệnh chạy cả 3 phần, tự thêm `_v2`, `_v3` để không đè bản cũ, và chỉ chép file ra khi mọi bước qua. `HỎNG` thì sửa dữ liệu rồi chạy lại, không giao, không sửa kiem.py cho qua.
 
 Đọc hết phần in ra:
 
 - `nét khách ...: lệch quá 1 mm`: xem từng nét. Hoặc 3D sai, hoặc bản lắp lệch với bản chi tiết. Trường hợp sau thì ghi vào `hoi`. Nét dẫn và chữ có thể bị tính nhầm là lệch.
 - `VA CHẠM`: sửa nếu do mình dựng sai; nếu do bản khách thì ghi vào `hoi`.
-- `KHỚP` ở cả DWG 3D và DWG tenkai. `sai 0` ở kiem.
+- `KHỚP` ở DWG tenkai. `sai 0` ở kiem.
 - `CẢNH BÁO chưa so lỗ`: khai thêm `LO_KHACH`, hoặc tự so bằng `doc.py so`. Lỗ trên mép (`fh`) luôn phải tự so.
 
 kiem.py chỉ so các file với nhau và với số mình khai. Số đọc sai từ đầu mà khai giống nhau ở cả 3D và tenkai thì nó không bắt được. Vì vậy sau khi chạy, đối chiếu lại W, H, độ dày, số lượng của từng mã với tờ khách một lần nữa.
@@ -123,7 +125,7 @@ Xem bằng mắt trước khi giao: chụp trang 3D bằng Chromium không màn 
 
 1. Đăng link 3D: `publish_files` với `<việc>/web/index.html` và 3 file `data/model.json`, `data/lines.json`, `data/drawings.json`, giữ đúng đường dẫn `data/`. Nếu công cụ không cho đọc thư mục đó thì chép `web/` vào thư mục làm việc trước. Bộ đã có link thì đăng đè lên đúng link đó (slug và base_version). Không có công cụ đăng thì giao file HTML.
 2. Trong project: thư mục ra là `/mnt/project-files/<tên thư mục khách>_ket_qua/`. `nguon/` ở trong đó giữ 3 file dữ liệu để lần sau sửa tiếp. Người dùng muốn file trên máy thì chép về.
-3. Báo ngắn: link 3D và file theo thứ tự 1 đến 4; số tờ, số mã, số tấm; danh sách 要確認 và va chạm, việc nào cần hỏi khách; nói rõ chưa mở thử bằng AutoCAD và chưa kỹ sư duyệt.
+3. Báo ngắn: link 3D và file theo thứ tự 1 đến 3; số tờ, số mã, số tấm; danh sách 要確認 và va chạm, việc nào cần hỏi khách; nói rõ chưa mở thử bằng AutoCAD và chưa kỹ sư duyệt.
 
 Người dùng chỉ cần một phần (ví dụ chỉ tenkai) thì vẫn viết đủ dữ liệu cần cho phần đó, và chỉ giao phần đó. Khi họ sửa một chỗ, sửa trong 3 file dữ liệu rồi xuất lại cả bộ, để 3D, fugo và tenkai luôn khớp nhau.
 

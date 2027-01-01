@@ -16,16 +16,23 @@ def cyl(u,v,d,w0=-60,w1=120): return Manifold.cylinder(w1-w0,d/2,d/2,40).transla
 def frame(m,o,U,V,W,guong=False):                          # đặt khối: gốc o, trục u v w của khối theo U V W (phải là hệ thuận)
     A=np.array([U,V,W],float); assert guong or np.linalg.det(A)>.99,'hệ trục ngược tay: chi tiết sẽ bị soi gương (cố ý thì guong=True)'
     return m.transform(np.array([[U[i],V[i],W[i],o[i]] for i in range(3)],float))
-def tray(W,H,t=2.3,f=50,r=20,holes=(),sk=None):
-    """tấm hộp: mặt ngoài w=0, mép gập f vào trong, 返り r (0 = không có). holes: (u,v,đường kính)"""
+def tray(W,H,t=2.3,f=50,r=20,holes=(),sk=None,fh=()):
+    """tấm hộp: mặt ngoài w=0, mép gập f vào trong, 返り r (0 = không có; hoặc (v=0, u=W, v=H, u=0) từng cạnh). holes: (u,v,đường kính).
+    fh: (vị trí u hoặc v, khoảng từ mặt ngoài, đường kính, cạnh) với cạnh 'B' v=0, 'R' u=W, 'T' v=H, 'L' u=0"""
     a,b=TT[t]; m=box(0,W,0,H,0,t)
     m+=box(a,W-a,0,t,0,f)+box(a,W-a,H-t,H,0,f)+box(0,t,b,H-b,0,f)+box(W-t,W,b,H-b,0,f)
     if r:
         c=(SK[t] if sk is None else sk)/math.sqrt(2)      # khe đo vuông góc đường vát 45 độ, đều suốt chiều dài
-        for p in ([(a,0),(W-a,0),(W-a,a-c),(W-r-c,r),(r+c,r),(a,a-c)],[(a,H),(W-a,H),(W-a,H-a+c),(W-r-c,H-r),(r+c,H-r),(a,H-a+c)],
-                  [(0,b),(0,H-b),(b-c,H-b),(r,H-r-c),(r,r+c),(b-c,b)],[(W,b),(W,H-b),(W-b+c,H-b),(W-r,H-r-c),(W-r,r+c),(W-b+c,b)]):
+        B,R,T_,L=(r,)*4 if isinstance(r,(int,float)) else r;s=SK[t] if sk is None else sk
+        def dau(q,ro,rn):                                  # biên lá ở một góc: (dọc mép, sâu vào). Lá dài hơn lá bên cạnh thì vát 45 độ rồi đi thẳng, cách đầu lá kia đúng sukima
+            return [(q,0),(q,q-c)]+([(ro+c,ro)] if ro+c<=rn+s else [(rn+s,rn+s-c),(rn+s,ro)])
+        def la(D,q,ro,n0,n1): return dau(q,ro,n0)+[(D-x,y) for x,y in dau(q,ro,n1)][::-1]
+        for p in (la(W,a,B,L,R),[(x,H-y) for x,y in la(W,a,T_,L,R)],[(y,x) for x,y in la(H,b,L,B,T_)],[(W-y,x) for x,y in la(H,b,R,B,T_)]):
             m+=poly(p,t).translate([0,0,f-t])
     for u,v,d in holes: m-=cyl(u,v,d,-1,t+1)
+    for q,g,d,*e in fh:
+        o,V_=dict(B=((q,-1,g),(0,1,0)),T=((q,H+1,g),(0,-1,0)),L=((-1,q,g),(1,0,0)),R=((W+1,q,g),(-1,0,0)))[e[0] if e else 'B']
+        m-=Manifold.cylinder(t+2,d/2,d/2,40).transform(np.array([[((1,0,0) if V_[1] else (0,1,0))[i],(0,0,1)[i],V_[i],o[i]] for i in range(3)],float))
     return m
 def gap(segs,L,t,ang=None,up=None):
     """thanh gập bất kỳ (kích thước NGOÀI), chạy dài L theo w. segs: các đoạn; ang: góc trong tại từng nếp (90 mặc định);
